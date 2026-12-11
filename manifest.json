@@ -1,0 +1,12 @@
+{
+  "domain": "dmi_forecast",
+  "name": "DMI Forecast Card",
+  "codeowners": [],
+  "config_flow": true,
+  "dependencies": ["http", "websocket_api", "frontend"],
+  "documentation": "https://www.dmi.dk/",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://www.dmi.dk/",
+  "single_config_entry": true,
+  "version": "1.0.0"
+}
