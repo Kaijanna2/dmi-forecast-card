@@ -28,4 +28,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
-        run: gh release create "$TAG" dist/dmi_forecast.zip --verify-tag --generate-notes
+        run: |
+          release_tags=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')
+          if grep -Fxq -- "$TAG" <<< "$release_tags"; then
+            gh release upload "$TAG" dist/dmi_forecast.zip
+          else
+            gh release create "$TAG" dist/dmi_forecast.zip --verify-tag --generate-notes
+          fi

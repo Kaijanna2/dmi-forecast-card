@@ -38,7 +38,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-GitHub Actions builds `dmi_forecast.zip` and publishes it as a GitHub release for HACS. The tag must match the manifest version and use the form `vMAJOR.MINOR.PATCH`. To build the same archive locally, run `sh scripts/build-release.sh`; the output is `dist/dmi_forecast.zip`. Its contents are intended to be extracted into `custom_components/dmi_forecast`.
+GitHub Actions builds `dmi_forecast.zip` and attaches it to the GitHub release for HACS, creating the release if needed. The tag must match the manifest version and use the form `vMAJOR.MINOR.PATCH`. To build the same archive locally, run `sh scripts/build-release.sh`; the output is `dist/dmi_forecast.zip`. Its contents are intended to be extracted into `custom_components/dmi_forecast`.
 
 ## Data sources
 
