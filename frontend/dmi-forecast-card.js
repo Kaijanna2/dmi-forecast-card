@@ -7,6 +7,54 @@ const COLORS = {
   dmiPrecip: "#2f5fe0", yrPrecip: "#9c7be0",
   wind: "#222", gust: "#f0a030",
 };
+const TEXT = {
+  en: {
+    noForecast: "No DMI forecast found",
+    selectCity: "Select a city in the card editor.",
+    loading: "Loading…",
+    searchCity: "Search city…",
+    updated: "Updated",
+    todayLength: "Today's length",
+    unchanged: "Unchanged",
+    lengthened: "Increased by",
+    shortened: "Decreased by",
+    minimum: "min.",
+    maximum: "max.",
+    hours: "hours",
+    minute: "min.",
+    days10: "10 days",
+    precip: "precip",
+    wind: "wind",
+    gust: "gust",
+    editorPlaceholder: "Type a city name (min. 2 letters)…",
+    selected: "Selected:",
+    noCitySelected: "No city selected",
+  },
+  da: {
+    noForecast: "Ingen DMI-prognose fundet",
+    selectCity: "Vælg en by i korteditoren.",
+    loading: "Indlæser…",
+    searchCity: "Søg efter by…",
+    updated: "Opdateret",
+    todayLength: "Dagens længde",
+    unchanged: "Uændret",
+    lengthened: "Forlænget med",
+    shortened: "Forkortet med",
+    minimum: "min.",
+    maximum: "maks.",
+    hours: "timer",
+    minute: "min.",
+    days10: "10 dage",
+    precip: "nedbør",
+    wind: "vind",
+    gust: "vindstød",
+    editorPlaceholder: "Skriv et bynavn (mindst 2 bogstaver)…",
+    selected: "Valgt:",
+    noCitySelected: "Ingen by valgt",
+  },
+};
+const tr = (lang, key) =>
+  (TEXT[lang?.toLowerCase().split("-")[0]] || TEXT.en)[key];
 
 const dmiSymbol = (code) => {
   const night = code >= 100;
@@ -45,9 +93,9 @@ const hhmm = (n) => {
   const s = String(n).padStart(4, "0");
   return `${s.slice(0, 2)}:${s.slice(2)}`;
 };
-const hm = (mins) => {
+const hm = (mins, lang) => {
   const m = Math.round(mins);
-  return `${Math.floor(m / 60)} hours ${String(m % 60).padStart(2, "0")} min.`;
+  return `${Math.floor(m / 60)} ${tr(lang, "hours")} ${String(m % 60).padStart(2, "0")} ${tr(lang, "minute")}`;
 };
 
 // Day length in minutes from latitude and day of year (standard approximation).
@@ -65,11 +113,11 @@ async function searchCities(hass, query) {
   });
 }
 
-function optionsHtml(list) {
+function optionsHtml(list, lang) {
   return list.length
     ? list.map((c) => `<div class="opt" data-id="${esc(c.id)}" data-name="${esc(c.name)}">
         ${esc(c.name)} <small>${esc([c.region, c.country].filter(Boolean).join(", "))}</small></div>`).join("")
-    : `<div class="opt none">No DMI forecast found</div>`;
+    : `<div class="opt none">${tr(lang, "noForecast")}</div>`;
 }
 
 function bindSearch(root, getHass, onPick) {
@@ -83,7 +131,8 @@ function bindSearch(root, getHass, onPick) {
       const q = input.value.trim();
       if (q.length < 2) { results.innerHTML = ""; return; }
       try {
-        results.innerHTML = optionsHtml(await searchCities(getHass(), q));
+        const hass = getHass();
+        results.innerHTML = optionsHtml(await searchCities(hass, q), hass.locale?.language || "en");
         results.querySelectorAll(".opt[data-id]").forEach((el) =>
           el.addEventListener("click", () => {
             results.innerHTML = "";
@@ -175,22 +224,23 @@ class DmiForecastCard extends HTMLElement {
   _render() {
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     const d = this._data;
+    const lang = this._hass?.locale?.language || "en";
     let body;
-    if (!this._cityId()) body = `<div class="msg">Select a city in the card editor.</div>`;
+    if (!this._cityId()) body = `<div class="msg">${tr(lang, "selectCity")}</div>`;
     else if (this._error) body = `<div class="msg">${esc(this._error)}</div>`;
-    else if (!d) body = `<div class="msg">Loading…</div>`;
-    else body = this._body(d);
+    else if (!d) body = `<div class="msg">${tr(lang, "loading")}</div>`;
+    else body = this._body(d, lang);
 
     const title = d?.city ?? this._override?.name ?? this._config?.city_name ?? "DMI";
     const search = this._config?.show_search
-      ? `<div class="search"><input type="search" placeholder="Search city…" /><div class="results"></div></div>`
+      ? `<div class="search"><input type="search" placeholder="${tr(lang, "searchCity")}" /><div class="results"></div></div>`
       : "";
     this.shadowRoot.innerHTML = `
       <style>${STYLE}</style>
       <ha-card>
         <div class="head"><div class="city">${esc(title)}${d ? `, ${esc(d.country)}` : ""}</div>${search}</div>
         ${body}
-        ${d ? `<div class="foot">Updated ${esc(this._updated(d))} · DMI${this._yr ? " · YR/MET Norway" : ""}</div>` : ""}
+        ${d ? `<div class="foot">${tr(lang, "updated")} ${esc(this._updated(d))} · DMI${this._yr ? " · YR/MET Norway" : ""}</div>` : ""}
       </ha-card>`;
     bindSearch(this.shadowRoot, () => this._hass, (c) => {
       this._override = c;
@@ -212,7 +262,7 @@ class DmiForecastCard extends HTMLElement {
     return s.length >= 12 ? `${s.slice(6, 8)}/${s.slice(4, 6)} ${s.slice(8, 10)}:${s.slice(10, 12)}` : "";
   }
 
-  _body(d) {
+  _body(d, lang) {
     const hasYr = !!this._yr;
     const show = { dmi: this._show.dmi, yr: this._show.yr && hasYr, days10: this._show.days10 };
     const dmi = this._dmiSeries(d);
@@ -221,32 +271,32 @@ class DmiForecastCard extends HTMLElement {
     const t0 = dmi[0].t;
     const t1 = t0 + 48 * HOUR;
     const tEnd = Math.max(dmi[dmi.length - 1].t, yr.length ? yr[yr.length - 1].t : 0);
-    const ctx = { dmi, yr, show, tz, lang: this._hass?.locale?.language || "en" };
+    const ctx = { dmi, yr, show, tz, lang };
     const panels = [this._chart({ ...ctx, a: t0, b: t1, hourly: true, id: "p1" })];
     if (show.days10 && tEnd > t1 + 6 * HOUR) {
       panels.push(this._chart({ ...ctx, a: t1, b: tEnd, hourly: false, id: "p2" }));
     }
-    return `${this._header(d, show)}${panels.join("")}`;
+    return `${this._header(d, show, lang)}${panels.join("")}`;
   }
 
-  _header(d, show) {
+  _header(d, show, lang) {
     const lat = d.latitude;
     const today = new Date();
     const len = dayLength(lat, today);
     const delta = len - dayLength(lat, new Date(today - 864e5));
     const ds = Math.round(Math.abs(delta) * 60);
-    const change = ds === 0 ? "Unchanged" :
-      `${delta > 0 ? "Increased" : "Decreased"} ${ds >= 60 ? `${Math.floor(ds / 60)} min ` : ""}${ds % 60} s`;
+    const change = ds === 0 ? tr(lang, "unchanged") :
+      `${tr(lang, delta > 0 ? "lengthened" : "shortened")} ${ds >= 60 ? `${Math.floor(ds / 60)} ${tr(lang, "minute")} ` : ""}${ds % 60} s`;
     const a = (d.aggData || [])[0];
     const temps = a
-      ? `<div class="mm">min. <b class="lo">${a.minTemp}°</b> max. <b class="hi">${a.maxTemp}°</b></div>` : "";
+      ? `<div class="mm">${tr(lang, "minimum")} <b class="lo">${a.minTemp}°</b> ${tr(lang, "maximum")} <b class="hi">${a.maxTemp}°</b></div>` : "";
     const sw = (key, label) => `
       <label class="tg"><span>${label}</span>
         <input type="checkbox" data-key="${key}" ${show[key] ? "checked" : ""}/><i></i></label>`;
     return `<div class="info">
       <div class="sun">🌅 ${hhmm(d.sunrise)} &nbsp; 🌇 ${hhmm(d.sunset)}</div>
-      <div>Today's length: ${hm(len)} ${change}.</div>${temps}
-      <div class="toggles">${sw("dmi", "DMI")}${this._yr ? sw("yr", "YR") : ""}${sw("days10", "10 days")}</div>
+      <div>${tr(lang, "todayLength")}: ${hm(len, lang)} ${change}.</div>${temps}
+      <div class="toggles">${sw("dmi", "DMI")}${this._yr ? sw("yr", "YR") : ""}${sw("days10", tr(lang, "days10"))}</div>
     </div>`;
   }
 
@@ -413,7 +463,7 @@ class DmiForecastCard extends HTMLElement {
     const tLegend = [];
     for (const s of series) {
       tLegend.push({ color: COLORS.temp, dash: s.dash, label: s.label });
-      tLegend.push({ bar: true, color: s.pc, op: s.po, label: `${s.label} precip` });
+      tLegend.push({ bar: true, color: s.pc, op: s.po, label: `${s.label} ${tr(lang, "precip")}` });
     }
     parts.push(legend(tLegend));
     y += 10;
@@ -437,8 +487,8 @@ class DmiForecastCard extends HTMLElement {
     y = wTop + wH + 16;
     const wLegend = [];
     for (const s of series) {
-      wLegend.push({ cls: "wind", dash: s.dash, label: `${s.label} wind` });
-      if (s.pts.some((p) => p.gust != null)) wLegend.push({ color: COLORS.gust, dash: s.dash, label: `${s.label} gust` });
+      wLegend.push({ cls: "wind", dash: s.dash, label: `${s.label} ${tr(lang, "wind")}` });
+      if (s.pts.some((p) => p.gust != null)) wLegend.push({ color: COLORS.gust, dash: s.dash, label: `${s.label} ${tr(lang, "gust")}` });
     }
     parts.push(legend(wLegend));
     y += 8;
@@ -484,7 +534,7 @@ class DmiForecastCardEditor extends HTMLElement {
           .ed .cur{margin:8px 0}
         </style>
         <div class="ed"><div class="cur"></div>
-          <input type="search" placeholder="Type a city name (min. 2 letters)…" />
+          <input type="search" placeholder="${tr(this._hass?.locale?.language || "en", "editorPlaceholder")}" />
           <div class="results"></div></div>`;
       bindSearch(this, () => this._hass, (c) => {
         this._config = { ...this._config, city_id: c.id, city_name: c.name };
@@ -494,9 +544,10 @@ class DmiForecastCardEditor extends HTMLElement {
         this._render();
       });
     }
+    const lang = this._hass?.locale?.language || "en";
     this.querySelector(".cur").textContent = this._config?.city_name
-      ? `Selected: ${this._config.city_name} (id ${this._config.city_id})`
-      : "No city selected";
+      ? `${tr(lang, "selected")} ${this._config.city_name} (id ${this._config.city_id})`
+      : tr(lang, "noCitySelected");
   }
 }
 
