@@ -1,0 +1,7 @@
+{
+  "name": "DMI Forecast Card",
+  "content_in_root": true,
+  "zip_release": true,
+  "filename": "dmi_forecast.zip",
+  "hide_default_branch": true
+}

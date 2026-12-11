@@ -13,12 +13,32 @@ A Home Assistant integration and Lovelace card for viewing weather forecasts fro
 
 ## Installation
 
-1. Copy this repository into your Home Assistant configuration directory as `custom_components/dmi_forecast`.
+### HACS
+
+1. In HACS, add `https://github.com/Kaijanna2/dmi-forecast-card` as a custom repository, selecting **Integration**.
+2. Download **DMI Forecast Card** and restart Home Assistant.
+3. Go to **Settings → Devices & services → Add integration** and add **DMI Forecast Card**.
+4. Add a **DMI Forecast** card to a dashboard and choose a city in the card editor.
+
+### Manual
+
+1. Extract `dmi_forecast.zip` from a GitHub release into your Home Assistant configuration directory as `custom_components/dmi_forecast`.
 2. Restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration** and add **DMI Forecast Card**.
 4. Add a **DMI Forecast** card to a dashboard and choose a city in the card editor.
 
 The integration registers the card's JavaScript resource automatically. No separate Lovelace resource configuration is needed.
+
+## Creating a release
+
+Set the stable version in `manifest.json`, commit and push the changes, and push a matching tag, for example:
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub Actions builds `dmi_forecast.zip` and publishes it as a GitHub release for HACS. The tag must match the manifest version and use the form `vMAJOR.MINOR.PATCH`. To build the same archive locally, run `sh scripts/build-release.sh`; the output is `dist/dmi_forecast.zip`. Its contents are intended to be extracted into `custom_components/dmi_forecast`.
 
 ## Data sources
 
